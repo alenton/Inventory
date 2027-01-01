@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from datetime import datetime, timezone
-from decimal import Decimal, InvalidOperation
 import re
 from typing import Any
 
@@ -13,6 +12,10 @@ from app.db import db_transaction, fetch_all, fetch_one
 from app.security import VALID_ROLES
 from app.services.audit_service import log_action
 from app.services.auth_service import hash_password, validate_password_strength
+from app.services.validators import (
+    parse_nonneg_decimal as _parse_nonneg_decimal,
+    parse_nonneg_int as _parse_nonneg_int,
+)
 
 _USER_ID_RE = re.compile(r"^[A-Za-z0-9._-]{3,64}$")
 _CODE_RE = re.compile(r"^[A-Za-z0-9._-]{2,32}$")
@@ -22,26 +25,6 @@ _DEFAULT_THRESHOLDS = {
     "global_material_low_stock_threshold": ("25.000", "decimal", "Default minimum stock threshold for fabrics and raw materials"),
     "order_deadline_warning_days": ("3", "int", "Days prior to due_date to flag approaching order deadlines"),
 }
-
-
-def _parse_nonneg_int(raw: str | None, label: str) -> int:
-    try:
-        val = int((raw or "").strip())
-    except ValueError as exc:
-        raise ValueError(f"{label} must be a whole number.") from exc
-    if val < 0:
-        raise ValueError(f"{label} must be zero or greater.")
-    return val
-
-
-def _parse_nonneg_decimal(raw: str | None, label: str, *, scale: str = "0.001") -> Decimal:
-    try:
-        val = Decimal((raw or "").strip()).quantize(Decimal(scale))
-    except (InvalidOperation, ValueError) as exc:
-        raise ValueError(f"{label} must be a valid decimal number.") from exc
-    if val < Decimal("0"):
-        raise ValueError(f"{label} must be zero or greater.")
-    return val
 
 
 def _count_other_active_admins(cursor: Any, *, exclude_pk: int) -> int:

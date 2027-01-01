@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from functools import wraps
 import logging
 from typing import Any, TypeVar
@@ -96,3 +96,31 @@ def admin_required(view_func: F) -> F:
 def manager_or_admin_required(view_func: F) -> F:
     """Restrict a route to active ``admin`` or ``manager`` users."""
     return role_required("admin", "manager")(view_func)
+
+
+def require_actor_role(
+    actor: Any,
+    allowed_roles: Iterable[str],
+    action_label: str,
+) -> tuple[int, str, str]:
+    """Validate an active actor object (or current_user) at the service layer.
+
+    Returns ``(user_pk, user_handle, role)`` or raises ``PermissionError``.
+    """
+    resolved = actor
+    if resolved is None and has_request_context() and current_user.is_authenticated:
+        resolved = current_user
+
+    if resolved is None or not getattr(resolved, "is_authenticated", True):
+        raise PermissionError(f"Authentication required to {action_label}.")
+    if not getattr(resolved, "is_active", False):
+        raise PermissionError("Deactivated account cannot perform this operation.")
+
+    role = str(getattr(resolved, "role", "")).strip().lower()
+    allowed = {r.strip().lower() for r in allowed_roles}
+    if role not in allowed:
+        raise PermissionError(
+            f"Role '{role or 'unknown'}' is not permitted to {action_label}."
+        )
+
+    return int(resolved.id), str(resolved.user_id), role
