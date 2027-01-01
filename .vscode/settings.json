@@ -21,7 +21,9 @@
   },
   "[python]": {
     "editor.tabSize": 4,
-    "editor.rulers": [100]
+    "editor.rulers": [
+      100
+    ]
   },
   "[html]": {
     "editor.tabSize": 2
@@ -37,5 +39,7 @@
   },
   "[sql]": {
     "editor.tabSize": 2
-  }
+  },
+  "python-envs.defaultEnvManager": "ms-python.python:conda",
+  "python-envs.defaultPackageManager": "ms-python.python:conda"
 }
