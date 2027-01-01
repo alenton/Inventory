@@ -1,0 +1,257 @@
+{% extends "base.html" %}
+
+{% block title %}Admin Users &amp; Command Center · Smart Inventory &amp; Sales{% endblock %}
+
+{% block content %}
+<div class="stack-lg">
+  <header class="page-header">
+    <div>
+      <h1>Admin Command Center</h1>
+      <p>Manage multi-user accounts, roles, password resets, account status, and live activity logs.</p>
+    </div>
+    <div class="btn-row">
+      <a class="btn btn-secondary" href="{{ url_for('admin.controls_dashboard') }}">Master Data &amp; Overrides</a>
+      <a class="btn btn-primary" href="{{ url_for('admin.audit_logs_view') }}">Full Audit Trail ({{ total_logs }})</a>
+    </div>
+  </header>
+
+  <section class="kpi-grid" aria-label="User account metrics">
+    <div class="kpi-card">
+      <span class="kpi-label">Total Users</span>
+      <span class="kpi-value">{{ metrics.get("total", 0) }}</span>
+    </div>
+    <div class="kpi-card">
+      <span class="kpi-label">Active Accounts</span>
+      <span class="kpi-value">{{ metrics.get("active", 0) }}</span>
+    </div>
+    <div class="kpi-card">
+      <span class="kpi-label">Admins</span>
+      <span class="kpi-value">{{ metrics.get("admins", 0) }}</span>
+    </div>
+    <div class="kpi-card">
+      <span class="kpi-label">Managers</span>
+      <span class="kpi-value">{{ metrics.get("managers", 0) }}</span>
+    </div>
+    <div class="kpi-card">
+      <span class="kpi-label">Staff</span>
+      <span class="kpi-value">{{ metrics.get("staff", 0) }}</span>
+    </div>
+    <div class="kpi-card">
+      <span class="kpi-label">Suspended / Locked</span>
+      <span class="kpi-value">{{ metrics.get("suspended", 0) }} / {{ metrics.get("locked", 0) }}</span>
+    </div>
+  </section>
+
+  <section class="card" aria-labelledby="create-user-heading">
+    <header class="card-header">
+      <h2 id="create-user-heading">Create New User ID</h2>
+      <p>Passwords are hashed immediately using Werkzeug PBKDF2/scrypt; plaintext is never persisted.</p>
+    </header>
+
+    <form method="POST" action="{{ url_for('admin.create_user') }}" class="form-grid-3">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+      <div class="form-group">
+        <label for="new_user_id">User ID (Login Handle)</label>
+        <input id="new_user_id" name="user_id" type="text" class="input-control" minlength="3" maxlength="64" placeholder="e.g. staff_pack01" required>
+      </div>
+
+      <div class="form-group">
+        <label for="new_full_name">Full Name</label>
+        <input id="new_full_name" name="full_name" type="text" class="input-control" maxlength="120" placeholder="e.g. Kavita Rao" required>
+      </div>
+
+      <div class="form-group">
+        <label for="new_email">Email (Optional)</label>
+        <input id="new_email" name="email" type="email" class="input-control" maxlength="160" placeholder="kavita@company.local">
+      </div>
+
+      <div class="form-group">
+        <label for="new_role">Assigned Role</label>
+        <select id="new_role" name="role" class="input-control" required>
+          {% for r in roles %}
+          <option value="{{ r }}" {% if r == 'staff' %}selected{% endif %}>{{ r }}</option>
+          {% endfor %}
+        </select>
+      </div>
+
+      <div class="form-group">
+        <label for="new_user_password">Initial Password (min {{ min_length }} chars)</label>
+        <input id="new_user_password" name="password" type="password" class="input-control" minlength="{{ min_length }}" required>
+      </div>
+
+      <div class="form-group">
+        <label for="new_user_confirm">Confirm Password</label>
+        <input id="new_user_confirm" name="confirm_password" type="password" class="input-control" minlength="{{ min_length }}" required>
+      </div>
+
+      <div class="form-group">
+        <button type="submit" class="btn btn-primary">Create User Account</button>
+      </div>
+    </form>
+  </section>
+
+  <section class="card" aria-labelledby="user-directory-heading">
+    <header class="card-header">
+      <h2 id="user-directory-heading">User Directory &amp; Role Governance</h2>
+      <p>Assign or revoke roles, suspend/reactivate accounts, clear brute-force lockouts, and reset passwords.</p>
+    </header>
+
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>User ID</th>
+            <th>Full Name &amp; Email</th>
+            <th>Role Assignment</th>
+            <th>Status</th>
+            <th>Last Login (UTC)</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for u in users %}
+          <tr>
+            <td>
+              <code>{{ u.user_id }}</code>
+              {% if u.id == current_user.id %}
+                <span class="muted">(You)</span>
+              {% endif %}
+            </td>
+            <td>
+              <strong>{{ u.full_name }}</strong><br>
+              <span class="muted">{{ u.email or "No email" }}</span>
+            </td>
+            <td>
+              <form method="POST" action="{{ url_for('admin.assign_role', user_pk=u.id) }}" class="inline-form">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <select name="role" class="input-sm" aria-label="Role for {{ u.user_id }}">
+                  {% for r in roles %}
+                  <option value="{{ r }}" {% if u.role == r %}selected{% endif %}>{{ r }}</option>
+                  {% endfor %}
+                </select>
+                <button type="submit" class="btn btn-secondary btn-sm">Update Role</button>
+              </form>
+            </td>
+            <td>
+              {% if u.is_active %}
+                <span class="badge status-active">Active</span>
+              {% else %}
+                <span class="badge status-suspended">Suspended</span>
+              {% endif %}
+              {% if u.is_locked %}
+                <span class="badge status-locked">Locked</span>
+              {% endif %}
+            </td>
+            <td>
+              {% if u.last_login %}
+                {{ u.last_login.strftime("%Y-%m-%d %H:%M") }}
+              {% else %}
+                <span class="muted">Never</span>
+              {% endif %}
+            </td>
+            <td>
+              <div class="inline-form">
+                <form
+                  method="POST"
+                  action="{{ url_for('admin.toggle_status', user_pk=u.id) }}"
+                  {% if u.is_active %}data-confirm="Suspend account '{{ u.user_id }}'? They will be locked out immediately."{% endif %}
+                >
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                  <button
+                    type="submit"
+                    class="btn btn-sm {% if u.is_active %}btn-warning{% else %}btn-primary{% endif %}"
+                    {% if u.id == current_user.id %}disabled title="Cannot suspend your active session"{% endif %}
+                  >
+                    {% if u.is_active %}Suspend{% else %}Activate{% endif %}
+                  </button>
+                </form>
+
+                {% if u.is_locked or u.failed_login_attempts > 0 %}
+                <form method="POST" action="{{ url_for('admin.unlock_user', user_pk=u.id) }}">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                  <button type="submit" class="btn btn-secondary btn-sm">Unlock</button>
+                </form>
+                {% endif %}
+              </div>
+
+              <details class="inline-details">
+                <summary>Reset Password</summary>
+                <form method="POST" action="{{ url_for('admin.reset_password', user_pk=u.id) }}" class="inline-details-body">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                  <input name="new_password" type="password" class="input-sm" minlength="{{ min_length }}" placeholder="New password" required>
+                  <input name="confirm_password" type="password" class="input-sm" minlength="{{ min_length }}" placeholder="Confirm password" required>
+                  <button type="submit" class="btn btn-primary btn-sm">Save Password</button>
+                </form>
+              </details>
+            </td>
+          </tr>
+          {% else %}
+          <tr>
+            <td colspan="6" class="muted">No user accounts found.</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="card" aria-labelledby="live-audit-heading">
+    <header class="card-header page-header">
+      <div>
+        <h2 id="live-audit-heading">Live User Activity Audit Trail</h2>
+        <p>Latest 15 security, CRUD, and override events recorded in <code>audit_logs</code>.</p>
+      </div>
+      <div class="btn-row">
+        <button
+          type="button"
+          class="btn btn-secondary btn-sm"
+          data-refresh-audit
+          data-api-url="{{ url_for('admin.audit_logs_api', limit=15) }}"
+        >
+          Refresh Live
+        </button>
+        <a class="btn btn-primary btn-sm" href="{{ url_for('admin.audit_logs_view') }}">Open Audit Explorer</a>
+      </div>
+    </header>
+
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Time (UTC)</th>
+            <th>Actor</th>
+            <th>Action</th>
+            <th>Entity</th>
+            <th>Summary</th>
+            <th>IP Address</th>
+          </tr>
+        </thead>
+        <tbody id="live-audit-tbody">
+          {% for log in recent_logs %}
+          <tr>
+            <td>{{ log.created_at.strftime("%Y-%m-%d %H:%M:%S") if log.created_at else "-" }}</td>
+            <td>
+              <code>{{ log.actor_handle }}</code>
+              {% if log.actor_role %}({{ log.actor_role }}){% endif %}
+            </td>
+            <td><span class="badge action-{{ log.action }}">{{ log.action }}</span></td>
+            <td>{{ log.entity_type }}{% if log.entity_id %} #{{ log.entity_id }}{% endif %}</td>
+            <td>{{ log.summary }}</td>
+            <td>{{ log.ip_address or "-" }}</td>
+          </tr>
+          {% else %}
+          <tr>
+            <td colspan="6" class="muted">No audit events recorded yet.</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/admin.js') }}" defer></script>
+{% endblock %}

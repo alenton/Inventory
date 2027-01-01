@@ -11,6 +11,7 @@ from flask_wtf.csrf import CSRFError
 
 from app.config import build_app_config
 from app.extensions import csrf, login_manager
+from app.routes.admin import admin_bp
 from app.routes.auth import auth_bp
 from app.services.auth_service import get_user_by_pk
 
@@ -41,6 +42,7 @@ def create_app(test_config: Mapping[str, Any] | None = None) -> Flask:
         return get_user_by_pk(numeric_id)
 
     app.register_blueprint(auth_bp)
+    app.register_blueprint(admin_bp)
 
     @app.after_request
     def apply_security_headers(response):

@@ -18,6 +18,7 @@ from flask import (
 from flask_login import current_user, login_required, login_user, logout_user
 
 from app.db import DatabaseError
+from app.security import get_request_client_context
 from app.services.auth_service import (
     authenticate_user,
     change_user_password,
@@ -37,17 +38,6 @@ def is_safe_redirect_url(target: str | None) -> bool:
         return False
     parsed = urlsplit(cleaned)
     return parsed.scheme == "" and parsed.netloc == ""
-
-
-def _client_ip() -> str | None:
-    forwarded = request.headers.get("X-Forwarded-For")
-    if forwarded:
-        return forwarded.split(",")[0].strip()
-    return request.remote_addr
-
-
-def _user_agent() -> str | None:
-    return request.headers.get("User-Agent")
 
 
 @auth_bp.route("/")
@@ -71,12 +61,13 @@ def login():
         password_input = request.form.get("password", "")
         remember_me = request.form.get("remember_me") == "on"
 
+        ip_address, user_agent = get_request_client_context()
         try:
             result = authenticate_user(
                 user_id_input,
                 password_input,
-                ip_address=_client_ip(),
-                user_agent=_user_agent(),
+                ip_address=ip_address,
+                user_agent=user_agent,
                 max_attempts=int(current_app.config.get("MAX_FAILED_LOGIN_ATTEMPTS", 5)),
                 lockout_minutes=int(current_app.config.get("LOGIN_LOCKOUT_MINUTES", 15)),
             )
@@ -118,10 +109,11 @@ def login():
 @login_required
 def logout():
     """Sign out the authenticated user, clear session state, and log the event."""
+    ip_address, user_agent = get_request_client_context()
     record_logout_event(
         current_user,
-        ip_address=_client_ip(),
-        user_agent=_user_agent(),
+        ip_address=ip_address,
+        user_agent=user_agent,
     )
     logout_user()
     session.clear()
@@ -140,6 +132,7 @@ def profile_change_password():
         new_password = request.form.get("new_password", "")
         confirm_password = request.form.get("confirm_password", "")
 
+        ip_address, user_agent = get_request_client_context()
         try:
             ok, message = change_user_password(
                 current_user,
@@ -147,8 +140,8 @@ def profile_change_password():
                 new_password,
                 confirm_password,
                 min_length=min_len,
-                ip_address=_client_ip(),
-                user_agent=_user_agent(),
+                ip_address=ip_address,
+                user_agent=user_agent,
             )
         except DatabaseError as exc:
             LOGGER.error("Password change failed due to database error: %s", exc)

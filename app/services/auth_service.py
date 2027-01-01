@@ -5,7 +5,6 @@ from __future__ import annotations
 from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
-import json
 import logging
 from typing import Any
 
@@ -13,21 +12,12 @@ from flask_login import UserMixin
 from werkzeug.security import check_password_hash, generate_password_hash
 
 from app.db import DatabaseError, db_transaction, fetch_one
+from app.services.audit_service import log_action, sanitize_audit_payload, write_audit_log
 
 LOGGER = logging.getLogger(__name__)
 
 # Precomputed dummy PBKDF2 hash used to prevent timing-based user enumeration.
 _DUMMY_PASSWORD_HASH = generate_password_hash("dummy-timing-guard-placeholder")
-_REDACTED_KEYS = frozenset(
-    {
-        "password",
-        "password_hash",
-        "current_password",
-        "new_password",
-        "confirm_password",
-        "csrf_token",
-    }
-)
 
 
 @dataclass
@@ -125,62 +115,6 @@ def validate_password_strength(
     if not (has_letter and has_digit):
         return False, "Password must include at least one letter and one digit."
     return True, None
-
-
-def sanitize_audit_payload(data: Mapping[str, Any] | None) -> str | None:
-    """Serialize an audit payload to JSON after stripping credential keys."""
-    if not data:
-        return None
-    cleaned = {
-        key: ("[REDACTED]" if key.lower() in _REDACTED_KEYS else val)
-        for key, val in data.items()
-    }
-    return json.dumps(cleaned, default=str)
-
-
-def write_audit_log(
-    cursor: Any,
-    *,
-    actor_user_id: int | None,
-    actor_handle: str,
-    actor_role: str | None,
-    action: str,
-    entity_type: str,
-    entity_id: str | None,
-    summary: str,
-    old_values: Mapping[str, Any] | None = None,
-    new_values: Mapping[str, Any] | None = None,
-    ip_address: str | None = None,
-    user_agent: str | None = None,
-) -> None:
-    """Insert an immutable audit record inside the caller's database transaction."""
-    safe_handle = (actor_handle or "UNKNOWN").strip()[:64] or "UNKNOWN"
-    safe_ip = (ip_address or "").strip()[:45] or None
-    safe_ua = (user_agent or "").strip()[:255] or None
-
-    cursor.execute(
-        """
-        INSERT INTO audit_logs (
-            actor_user_id, actor_handle, actor_role, action,
-            entity_type, entity_id, summary, old_values, new_values,
-            ip_address, user_agent
-        )
-        VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
-        """,
-        (
-            actor_user_id,
-            safe_handle,
-            actor_role,
-            action,
-            entity_type[:64],
-            entity_id[:64] if entity_id is not None else None,
-            summary[:255],
-            sanitize_audit_payload(old_values),
-            sanitize_audit_payload(new_values),
-            safe_ip,
-            safe_ua,
-        ),
-    )
 
 
 def get_user_by_pk(user_pk: int) -> User | None:
@@ -432,19 +366,12 @@ def record_logout_event(
     user_agent: str | None = None,
 ) -> None:
     """Persist a LOGOUT audit record when a signed-in user logs out."""
-    try:
-        with db_transaction() as cursor:
-            write_audit_log(
-                cursor,
-                actor_user_id=user.id,
-                actor_handle=user.user_id,
-                actor_role=user.role,
-                action="LOGOUT",
-                entity_type="auth",
-                entity_id=str(user.id),
-                summary=f"User '{user.user_id}' signed out",
-                ip_address=ip_address,
-                user_agent=user_agent,
-            )
-    except DatabaseError as exc:
-        LOGGER.warning("Failed to record LOGOUT audit event for '%s': %s", user.user_id, exc)
+    del ip_address, user_agent  # Resolved cleanly from request context via log_action.
+    log_action(
+        "LOGOUT",
+        "auth",
+        user.id,
+        f"User '{user.user_id}' signed out",
+        actor=user,
+        raise_on_error=False,
+    )

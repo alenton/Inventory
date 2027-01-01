@@ -23,6 +23,26 @@
           >
             Portal Home
           </a>
+          {% if current_user.is_admin %}
+          <a
+            class="nav-link {% if request.endpoint == 'admin.users_dashboard' %}active{% endif %}"
+            href="{{ url_for('admin.users_dashboard') }}"
+          >
+            Admin Users
+          </a>
+          <a
+            class="nav-link {% if request.endpoint == 'admin.controls_dashboard' %}active{% endif %}"
+            href="{{ url_for('admin.controls_dashboard') }}"
+          >
+            Master Controls
+          </a>
+          <a
+            class="nav-link {% if request.endpoint == 'admin.audit_logs_view' %}active{% endif %}"
+            href="{{ url_for('admin.audit_logs_view') }}"
+          >
+            Audit Logs
+          </a>
+          {% endif %}
           <a
             class="nav-link {% if request.endpoint == 'auth.profile_change_password' %}active{% endif %}"
             href="{{ url_for('auth.profile_change_password') }}"

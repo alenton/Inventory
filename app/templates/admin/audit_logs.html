@@ -1,0 +1,117 @@
+{% extends "base.html" %}
+
+{% block title %}Audit Trail Explorer · Smart Inventory &amp; Sales{% endblock %}
+
+{% block content %}
+<div class="stack-lg">
+  <header class="page-header">
+    <div>
+      <h1>User Activity Audit Trail</h1>
+      <p>Immutable log of authentication events, CRUD changes, stock overrides, and deletions ({{ total }} matching).</p>
+    </div>
+    <div class="btn-row">
+      <a class="btn btn-secondary" href="{{ url_for('admin.users_dashboard') }}">Back to Admin Users</a>
+      <a class="btn btn-secondary" href="{{ url_for('admin.controls_dashboard') }}">Master Controls</a>
+    </div>
+  </header>
+
+  <section class="card">
+    <form method="GET" action="{{ url_for('admin.audit_logs_view') }}" class="filter-bar">
+      <div class="form-group">
+        <label for="filter_action">Action</label>
+        <select id="filter_action" name="action" class="input-control">
+          <option value="">All Actions</option>
+          {% for act in actions %}
+          <option value="{{ act }}" {% if selected_action == act %}selected{% endif %}>{{ act }}</option>
+          {% endfor %}
+        </select>
+      </div>
+
+      <div class="form-group">
+        <label for="filter_entity">Entity Type</label>
+        <select id="filter_entity" name="entity_type" class="input-control">
+          <option value="">All Entities</option>
+          {% for ent in entities %}
+          <option value="{{ ent }}" {% if selected_entity == ent %}selected{% endif %}>{{ ent }}</option>
+          {% endfor %}
+        </select>
+      </div>
+
+      <div class="form-group">
+        <label for="filter_actor">Actor User ID</label>
+        <input id="filter_actor" name="actor_handle" type="text" class="input-control" value="{{ selected_actor }}" placeholder="e.g. admin">
+      </div>
+
+      <div class="form-group">
+        <label for="filter_search">Search Summary / ID</label>
+        <input id="filter_search" name="search" type="text" class="input-control" value="{{ search_query }}" placeholder="SKU, order #, keyword...">
+      </div>
+
+      <div class="btn-row">
+        <button type="submit" class="btn btn-primary">Apply Filters</button>
+        <a class="btn btn-secondary" href="{{ url_for('admin.audit_logs_view') }}">Reset</a>
+      </div>
+    </form>
+
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Timestamp (UTC)</th>
+            <th>Actor</th>
+            <th>Action</th>
+            <th>Target</th>
+            <th>Summary</th>
+            <th>Previous Values</th>
+            <th>New Values</th>
+            <th>IP</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for row in logs %}
+          <tr>
+            <td>{{ row.created_at.strftime("%Y-%m-%d %H:%M:%S") if row.created_at else "-" }}</td>
+            <td>
+              <code>{{ row.actor_handle }}</code><br>
+              <span class="muted">{{ row.actor_role or "anonymous" }}</span>
+            </td>
+            <td><span class="badge action-{{ row.action }}">{{ row.action }}</span></td>
+            <td>{{ row.entity_type }}{% if row.entity_id %}<br><code>#{{ row.entity_id }}</code>{% endif %}</td>
+            <td>{{ row.summary }}</td>
+            <td><span class="diff-code">{{ row.old_values_text or "-" }}</span></td>
+            <td><span class="diff-code">{{ row.new_values_text or "-" }}</span></td>
+            <td>{{ row.ip_address or "-" }}</td>
+          </tr>
+          {% else %}
+          <tr>
+            <td colspan="8" class="muted">No matching audit log records found.</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+
+    <div class="pagination-bar">
+      <span class="muted">Page {{ page }} of {{ total_pages }} ({{ total }} total record(s))</span>
+      <div class="btn-row">
+        {% if page > 1 %}
+        <a
+          class="btn btn-secondary btn-sm"
+          href="{{ url_for('admin.audit_logs_view', page=page-1, action=selected_action, entity_type=selected_entity, actor_handle=selected_actor, search=search_query) }}"
+        >
+          Previous
+        </a>
+        {% endif %}
+        {% if page < total_pages %}
+        <a
+          class="btn btn-secondary btn-sm"
+          href="{{ url_for('admin.audit_logs_view', page=page+1, action=selected_action, entity_type=selected_entity, actor_handle=selected_actor, search=search_query) }}"
+        >
+          Next
+        </a>
+        {% endif %}
+      </div>
+    </div>
+  </section>
+</div>
+{% endblock %}

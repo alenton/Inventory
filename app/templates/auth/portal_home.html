@@ -50,7 +50,18 @@
       </ul>
 
       <div class="btn-row" style="margin-top: 1.25rem;">
-        <a class="btn btn-primary" href="{{ url_for('auth.profile_change_password') }}">
+        {% if current_user.is_admin %}
+        <a class="btn btn-primary" href="{{ url_for('admin.users_dashboard') }}">
+          Admin Command Center
+        </a>
+        <a class="btn btn-secondary" href="{{ url_for('admin.controls_dashboard') }}">
+          Master Controls
+        </a>
+        <a class="btn btn-secondary" href="{{ url_for('admin.audit_logs_view') }}">
+          Audit Logs
+        </a>
+        {% endif %}
+        <a class="btn {% if current_user.is_admin %}btn-secondary{% else %}btn-primary{% endif %}" href="{{ url_for('auth.profile_change_password') }}">
           Change Password
         </a>
         <form method="POST" action="{{ url_for('auth.logout') }}">
