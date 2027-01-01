@@ -1,0 +1,21 @@
+# Web Framework & Authentication
+Flask>=3.0.0,<4.0.0
+Flask-Login>=0.6.3,<1.0.0
+Flask-WTF>=1.2.1,<2.0.0
+Werkzeug>=3.0.0,<4.0.0
+
+# Environment Configuration
+python-dotenv>=1.0.1,<2.0.0
+
+# MySQL 8.0+ Driver (with built-in connection pooling)
+mysql-connector-python>=9.0.0
+
+# Analytics & Demand Forecasting
+pandas>=2.2.0,<4.0.0
+numpy>=2.0.0,<3.0.0
+
+# PDF & Report Exports (pure-Python cross-platform engine)
+reportlab>=4.2.0,<6.0.0
+
+# Automated Testing
+pytest>=8.0.0,<10.0.0
