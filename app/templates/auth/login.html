@@ -1,0 +1,90 @@
+{% extends "base.html" %}
+
+{% block title %}Sign In · Smart Inventory &amp; Sales Dashboard{% endblock %}
+
+{% block shell_body %}
+<main class="auth-wrapper">
+  <section class="auth-card" aria-labelledby="login-heading">
+    <div class="auth-header">
+      <div class="auth-logo" aria-hidden="true">SI</div>
+      <h1 id="login-heading">Operator Sign In</h1>
+      <p class="auth-subtitle">Smart Inventory &amp; Sales Management Portal</p>
+    </div>
+
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}
+      <div class="alert-list" role="status" aria-live="polite">
+        {% for category, message in messages %}
+        <div class="alert alert-{{ category if category in ['success', 'warning', 'error', 'info'] else 'info' }}">
+          {{ message }}
+        </div>
+        {% endfor %}
+      </div>
+      {% endif %}
+    {% endwith %}
+
+    <form class="form-stack" method="POST" action="{{ url_for('auth.login') }}" novalidate>
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      {% if next_url %}
+      <input type="hidden" name="next" value="{{ next_url }}">
+      {% endif %}
+
+      <div class="form-group">
+        <label for="user_id">User ID</label>
+        <input
+          id="user_id"
+          name="user_id"
+          type="text"
+          class="input-control"
+          value="{{ user_id_value }}"
+          placeholder="e.g. admin or mgr_ops"
+          autocomplete="username"
+          minlength="3"
+          maxlength="64"
+          required
+          autofocus
+        >
+      </div>
+
+      <div class="form-group">
+        <label for="password">Password</label>
+        <div class="input-wrap">
+          <input
+            id="password"
+            name="password"
+            type="password"
+            class="input-control"
+            placeholder="Enter your password"
+            autocomplete="current-password"
+            required
+          >
+          <button
+            type="button"
+            class="input-toggle"
+            data-toggle-password="password"
+            aria-label="Toggle password visibility"
+            aria-pressed="false"
+          >
+            Show
+          </button>
+        </div>
+      </div>
+
+      <label class="checkbox-row">
+        <input type="checkbox" name="remember_me">
+        <span>Keep me signed in on this workstation</span>
+      </label>
+
+      <button type="submit" class="btn btn-primary btn-full">Sign In</button>
+    </form>
+
+    <p class="auth-footer-note">
+      Forgot your password or locked out? Contact your System Administrator for a secure credential reset.
+    </p>
+  </section>
+</main>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/auth.js') }}" defer></script>
+{% endblock %}

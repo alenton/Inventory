@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+
+{% block title %}Portal Home · Smart Inventory &amp; Sales Dashboard{% endblock %}
+
+{% block content %}
+<section class="card" aria-labelledby="portal-heading">
+  <header class="card-header">
+    <h1 id="portal-heading">Authenticated Session Overview</h1>
+    <p>Signed in via role-enforced Flask-Login session.</p>
+  </header>
+
+  <div class="card-grid">
+    <article class="card">
+      <header class="card-header">
+        <h2>Operator Profile</h2>
+      </header>
+      <dl class="kv-grid">
+        <dt>User ID</dt>
+        <dd><code>{{ current_user.user_id }}</code></dd>
+        <dt>Full Name</dt>
+        <dd>{{ current_user.full_name }}</dd>
+        <dt>Email</dt>
+        <dd>{{ current_user.email or "Not set" }}</dd>
+        <dt>Assigned Role</dt>
+        <dd><span class="badge role-{{ current_user.role }}">{{ current_user.role }}</span></dd>
+        <dt>Last Login (UTC)</dt>
+        <dd>
+          {% if current_user.last_login %}
+            {{ current_user.last_login.strftime("%Y-%m-%d %H:%M:%S") }}
+          {% else %}
+            First active session
+          {% endif %}
+        </dd>
+      </dl>
+    </article>
+
+    <article class="card">
+      <header class="card-header">
+        <h2>Access Scope &amp; Security</h2>
+      </header>
+      <ul class="policy-list">
+        {% if current_user.role == 'admin' %}
+          <li>Full administrative control: user creation/deactivation, price &amp; stock overrides, record deletions, audit log inspection, and report exports.</li>
+        {% elif current_user.role == 'manager' %}
+          <li>Operational supervision: inventory tracking, BOM planning, order deadline scheduling, and demand forecasting analytics.</li>
+        {% else %}
+          <li>Floor operations access: inventory viewing, routine stock usage updates, and production order progress tracking.</li>
+        {% endif %}
+        <li>All authentication events and password updates are recorded in <code>audit_logs</code>.</li>
+      </ul>
+
+      <div class="btn-row" style="margin-top: 1.25rem;">
+        <a class="btn btn-primary" href="{{ url_for('auth.profile_change_password') }}">
+          Change Password
+        </a>
+        <form method="POST" action="{{ url_for('auth.logout') }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button type="submit" class="btn btn-secondary">Sign Out</button>
+        </form>
+      </div>
+    </article>
+  </div>
+</section>
+{% endblock %}

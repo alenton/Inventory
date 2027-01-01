@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{% block title %}Smart Inventory &amp; Sales Dashboard{% endblock %}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/main.css') }}">
+</head>
+<body class="{% block body_class %}{% endblock %}">
+  <div class="app-shell">
+    {% if current_user.is_authenticated %}
+    <header class="topbar">
+      <nav class="nav-container" aria-label="Primary navigation">
+        <a class="brand" href="{{ url_for('auth.portal_home') }}">
+          <span class="brand-mark" aria-hidden="true">SI</span>
+          <span>Smart Inventory &amp; Sales</span>
+        </a>
+
+        <div class="nav-links">
+          <a
+            class="nav-link {% if request.endpoint == 'auth.portal_home' %}active{% endif %}"
+            href="{{ url_for('auth.portal_home') }}"
+          >
+            Portal Home
+          </a>
+          <a
+            class="nav-link {% if request.endpoint == 'auth.profile_change_password' %}active{% endif %}"
+            href="{{ url_for('auth.profile_change_password') }}"
+          >
+            Change Password
+          </a>
+        </div>
+
+        <div class="user-menu">
+          <span class="user-handle">{{ current_user.user_id }}</span>
+          <span class="badge role-{{ current_user.role }}">{{ current_user.role }}</span>
+          <form method="POST" action="{{ url_for('auth.logout') }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button type="submit" class="btn btn-nav-logout">Sign Out</button>
+          </form>
+        </div>
+      </nav>
+    </header>
+    {% endif %}
+
+    {% block shell_body %}
+    <main class="main-content">
+      {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+        <div class="alert-list" role="status" aria-live="polite">
+          {% for category, message in messages %}
+          <div class="alert alert-{{ category if category in ['success', 'warning', 'error', 'info'] else 'info' }}">
+            {{ message }}
+          </div>
+          {% endfor %}
+        </div>
+        {% endif %}
+      {% endwith %}
+
+      {% block content %}{% endblock %}
+    </main>
+    {% endblock %}
+
+    <footer class="site-footer">
+      Smart Inventory &amp; Sales Dashboard &middot; Role-Based Operations Portal
+    </footer>
+  </div>
+
+  {% block scripts %}{% endblock %}
+</body>
+</html>
